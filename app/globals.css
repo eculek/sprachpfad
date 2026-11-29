@@ -39,3 +39,34 @@
 .lesson-corrections{margin:1.25rem 0;text-align:left}
 .question-cue{font-size:1rem;color:#34464a;margin:-.35rem 0 1.05rem}
 @media(max-width:680px){.progress-overview{grid-template-columns:1fr}.progress-overview .week-dots{max-width:22rem;width:100%}.correction dl{grid-template-columns:1fr}}
+
+.parent-panel{max-width:46rem;margin-inline:auto}
+.parent-panel h2{font-size:1.5rem}
+.parent-section{border-top:1px solid var(--border);padding:.75rem 0}
+.parent-section summary{font-weight:700;cursor:pointer;padding:.35rem 0}
+.parent-section label{display:block;margin:.7rem 0 .2rem}
+.parent-section input:not([type=checkbox]):not([type=file]){width:100%;margin-bottom:.5rem}
+.backup-input{flex:1;min-width:14rem}
+.backup-input input{display:block;width:100%;padding:.3rem 0}
+.choice{cursor:pointer}
+.choice [role=radio]{flex:0 0 auto}
+.choice:focus-within{outline:3px solid #3b8f71;outline-offset:3px}
+.exercise-card .question-cue,.exercise-card .hint{font-size:1rem;line-height:1.55}
+.exercise-card .small-text,.reading-card small{font-size:.9rem}
+.larger-text .exercise-card,.larger-text .reading-card,.larger-text .progress-focus{font-size:1.15rem;line-height:1.8;letter-spacing:.02em}
+.larger-text .exercise-card .question-cue,.larger-text .exercise-card .hint,.larger-text .reading-card small{font-size:1.05rem;line-height:1.8}
+@media(prefers-color-scheme:dark){
+  :root{color-scheme:dark;--background:#14211d;--foreground:#edf5ee;--card:#1c2c26;--card-foreground:#edf5ee;--popover:#1c2c26;--popover-foreground:#edf5ee;--muted:#293c33;--muted-foreground:#bdcec5;--border:#587266;--primary:#a1ddb9;--primary-foreground:#12231c;--accent:#314c3e;--accent-foreground:#edf5ee;--input:#587266;--secondary:#273c33;--secondary-foreground:#edf5ee}
+  body,.app-shell{background:#14211d;color:#edf5ee}
+  .side-card,.exercise-card,.skill-card,.topbar,.app-tabs,.profile,.reading-card,.text-record,.level-options label,.sentence-tray,.word-token,.choice,.workspace input,.workspace textarea{background:#1c2c26;color:#edf5ee;border-color:#587266}
+  .profile.active,.app-tabs [data-state=active],.choice.selected,.word-token.picked,.choice-letter,.week-dots .learned{background:#314c3e;color:#f3fff5;border-color:#8bb89d}
+  .reading-card p,.question-cue,.muted,.small-text,.exercise-card h2,.brand,.profile small,.feedback-title,.correction dt,.save-note{color:#edf5ee}
+  .feedback,.hint,.notice,.completion,.correction dl div{background:#294036;color:#edf5ee;border-color:#587266}
+  .feedback.again,.notice.error,.correction dl div:first-child{background:#493a28;color:#f9ecd2}
+  .secondary,.text-button{color:#bceacf;border-color:#678b78}
+  .level-options label:has([data-state=checked]){background:#314c3e;border-color:#8bb89d}
+  .status{background:#314c3e;color:#f3fff5}
+  .status.warm{background:#594329;color:#ffeacb}
+  .workspace select,.settings-dialog input,.parent-panel input{background:#192821;color:#edf5ee}
+  .primary:not(.daily-card .primary),.brand-icon{color:var(--primary-foreground)}
+}

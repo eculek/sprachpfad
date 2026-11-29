@@ -1,14 +1,14 @@
 # Sprachpfad
 
-Deutsch üben auf Handy und Tablet: zwei lokale Profile, Tageslektionen, gezieltes Training und Fortschrittsanzeige. Ohne Konto, ohne Übermittlung von Antworten an einen App-Server.
+Sprachpfad bietet zwei lokale Profile mit einer Tageslektion pro Tag, Fortschrittsanzeige und freiwilligem Zusatztraining. Der Grundbetrieb speichert Lerndaten im Browser. Die optionale KI-Verbindung wird separat eingerichtet.
 
-297 Aufgaben in acht Bereichen. Pro Profil gibt es eine Tageslektion mit etwa 15 Minuten Übungszeit. Sie verbindet selbst geschriebene Grammatikformen, einen kurzen Lesetext mit Fragen, Rechtschreibung und einen eigenen Text. „Gezielt üben“ bietet freiwillige Zusatzrunden.
+Pro Profil gibt es eine Tageslektion mit etwa 15 Minuten Übungszeit. Nach dem ersten Versuch folgt ein kurzer Block zum selben Muster. Danach kommen Kontrastaufgaben, ein kurzer Lesetext, Rechtschreibung oder Diktat und ein eigener Text.
 
-Die ersten drei Tageslektionen sammeln Antworten zu mehreren Fehlermustern. Ab Lektion vier steigen fällige Muster aus früheren Antworten in die Tageslektion ein. Die Fortschrittsansicht zeigt Ergebnisse, verzögert richtig gelöste Muster und konkrete Korrekturen. Vorhandene Lernstände und begonnene Lektionen können weiterverwendet werden.
+Die nächste Lektion berücksichtigt fällige Muster aus früheren Antworten. Der Fortschritt zeigt selbst geschriebene Lösungen, konkrete Korrekturen und Ergebnisse früherer Beispiele. Vorhandene Lernstände und begonnene Lektionen können weiterverwendet werden.
 
 ## Lernstand
 
-Die Speicherung erfolgt im localStorage dieses Browsers. Geprüfte Antworten bleiben nach dem Schließen erhalten. Bei eigenen Texten vor dem Schließen „Entwurf speichern“ oder „Pause“ wählen. Die zwei Profile sind unabhängig, aber für alle zugänglich, die denselben Browser benutzen. Keine automatische Synchronisierung zwischen Geräten. Browserdaten nicht löschen; Privatmodus vermeiden. Unter Fortschritt können die gespeicherten Daten als JSON exportiert werden. Ein Import ist nicht enthalten.
+Die Speicherung erfolgt im Browser. Bei eigenen Texten vor dem Schließen „Entwurf speichern“ oder „Pause“ wählen. Unter „Für Eltern“ können beide Profile zusammen als JSON gesichert und später wiederhergestellt werden. Die Wiederherstellung ersetzt nach Bestätigung beide Profile auf dem Gerät. Die Sicherung enthält die eingegebenen Antworten und Texte. Geräte synchronisieren ihre Lernstände nicht automatisch.
 
 Die Lernstände der früheren privaten Serverversion werden nicht automatisch übernommen. GitHub Pages stellt nur die öffentlichen App-Dateien bereit. Persönliche Antworten und Texte sind nicht Teil dieses Repositorys.
 
@@ -18,12 +18,13 @@ Node.js 22.13 oder neuer verwenden; unter Windows ARM gegebenenfalls x64-Node f�
 
 ```sh
 npm ci
-npm test
 npm run dev
-npm run build
+npm run verify
 ```
 
-Die fertige Website steht in `docs/`. GitHub Pages veröffentlicht den Ordner `/docs` des Branches `main`. Nach Änderungen erneut bauen und sowohl Quellcode als auch `docs/` committen. Relative Asset-Pfade erlauben eine Veröffentlichung als Projektseite.
+Die fertige Website steht in `docs/`. GitHub Pages veröffentlicht den Ordner `/docs` des Branches `main`. Nach Änderungen zuerst `npm run verify` ausführen und Quellcode und Website gemeinsam committen. Eine Vorlage für automatisierte Tests, Build und Veröffentlichung liegt in `deployment/github-actions.yml`. Für die Umstellung die Datei mit einem GitHub-Zugang mit Workflow-Schreibrechten nach `.github/workflows/pages.yml` übernehmen und in den Pages-Einstellungen GitHub Actions als Quelle wählen.
+
+Für das getrennte KI-Backend siehe [KI-Schnittstelle einrichten](api/README.md).
 
 ## Einordnung
 

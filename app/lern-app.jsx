@@ -1,97 +1,623 @@
 'use client';
-import { useState,useEffect,useRef } from 'react';
-import { BookOpen,Target,ChartNoAxesCombined,Clock3,Sprout,Check,Lightbulb,RotateCcw,Pause,Volume2,Settings2,CheckCheck,PenLine,HelpCircle } from 'lucide-react';
-import {Tabs,TabsList,TabsTrigger,TabsContent} from '@/components/ui/tabs';
-import {Progress} from '@/components/ui/progress';
-import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
-import {Checkbox} from '@/components/ui/checkbox';
-import {RadioGroup,RadioGroupItem} from '@/components/ui/radio-group';
-import {Skeleton} from '@/components/ui/skeleton';
-import {skills,exercises,initialState,currentSession,dayKey,patterns,priorityPatterns,findItem,skillStatus,shuffledOptions,shuffledTokens} from '@/lib/learning.mjs';
-import {readState,commitAction} from '@/lib/local-store.mjs';
-import LearningProgress, {CorrectionList, mistakesFrom} from './learning-progress';
-const label=id=>skills.find(s=>s.id===id)?.title;
-export default function LernApp(){
- const [state,setState]=useState(null),[profileId,setProfileId]=useState(()=>{try{return localStorage.getItem('sprachpfad-profile')||'kind-6';}catch{return 'kind-6';}}),[tab,setTab]=useState('today'),[error,setError]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[inLesson,setInLesson]=useState(false),[sessionId,setSessionId]=useState(null),[response,setResponse]=useState(''),[tokens,setTokens]=useState([]),[hint,setHint]=useState(false),[checks,setChecks]=useState({}),[settings,setSettings]=useState(false),[info,setInfo]=useState(false),[name,setName]=useState(''),[level,setLevel]=useState(1),[elapsed,setElapsed]=useState(0),[savedNote,setSavedNote]=useState('');
- const busyRef=useRef(false),seconds=useRef(0),stateRef=useRef(null),focusRef=useRef(null);
- const data=state||initialState(),profile=data.profiles.find(p=>p.id===profileId)||data.profiles[0],open=currentSession(data,profile.id,'daily'),extra=currentSession(data,profile.id,'skill'),session=data.sessions.find(s=>s.id===sessionId),entry=session?.queue[session.index],q=entry?findItem(entry.id):null,result=session?.results.find(r=>r.index===session.index),today=dayKey(),done=data.sessions.some(s=>s.profileId===profile.id&&s.mode==='daily'&&s.completedAt&&dayKey(new Date(s.completedAt))===today),focus=priorityPatterns(profile,today)[0],profileSessions=data.sessions.filter(s=>s.profileId===profile.id);
- useEffect(()=>{stateRef.current=state;},[state]);
- async function load(){setLoading(true);setError('');try{setState(readState());}catch(e){setError(e.message);}finally{setLoading(false);}}
- useEffect(()=>{load();},[]);
- useEffect(()=>{function visible(){if(document.visibilityState==='visible'&&!inLesson&&!busyRef.current)load();}document.addEventListener('visibilitychange',visible);return()=>document.removeEventListener('visibilitychange',visible);},[inLesson]);
- useEffect(()=>{if(!inLesson||!session||session.completedAt)return;const t=setInterval(()=>{if(document.visibilityState==='visible'){seconds.current++;setElapsed(s=>s+1);}},1000);return()=>clearInterval(t);},[inLesson,session?.id,session?.completedAt]);
- useEffect(()=>{setResponse(session?.draft||'');setTokens([]);setHint(false);setChecks({});seconds.current=0;setSavedNote('');if(inLesson)focusRef.current?.focus();},[session?.id,session?.index,inLesson]);
- useEffect(()=>()=>{if(typeof speechSynthesis!=='undefined')speechSynthesis.cancel();},[]);
- useEffect(()=>{const context=document.modelContext;if(!context?.registerTool)return;const life=new AbortController();try{Promise.resolve(context.registerTool({name:'read_learning_progress',title:'Lernfortschritt lesen',description:'Liest die gespeicherten Fortschrittszahlen der beiden Profile ohne Änderungen.',inputSchema:{type:'object',properties:{profileId:{type:'string',enum:['kind-6','kind-7']}},required:['profileId'],additionalProperties:false},annotations:{readOnlyHint:true},execute:input=>{if(!input||!['kind-6','kind-7'].includes(input.profileId)||Object.keys(input).some(k=>k!=='profileId'))throw Error('Ungültiges Profil.');const p=stateRef.current?.profiles.find(p=>p.id===input.profileId);if(!p)throw Error('Lernstand noch nicht geladen.');return {profile:p.name,completedDailyLessons:p.lessons,areas:skills.map(s=>({name:s.title,...skillStatus(p,s.id)}))};}},{signal:life.signal})).catch(()=>{});}catch{}return()=>life.abort();},[]);
- async function perform(action){if(busyRef.current||!state)return null;busyRef.current=true;setBusy(true);setError('');try{const next=await commitAction(state.revision,{profileId:profile.id,...action});setState(next);return next;}catch(e){setError(e.message||'Speichern fehlgeschlagen. Deine Eingabe bleibt erhalten.');return null;}finally{busyRef.current=false;setBusy(false);}}
- async function start(mode,skill){const v=await perform({type:'start',mode,skill});if(v){const s=currentSession(v,profile.id,mode);setSessionId(s.id);setElapsed(s.seconds);setInLesson(true);setTab(mode==='daily'?'today':'practice');}}
- function resume(saved){setSessionId(saved.id);setElapsed(saved.seconds);setInLesson(true);setError('');}
- async function answer(giveUp=false){const value=q.type==='order'?tokens.map(i=>q.tokens[i]).join(' '):response;await perform({type:'answer',sessionId:session.id,index:session.index,response:giveUp?'Noch unsicher':value,hinted:hint,giveUp,seconds:seconds.current});}
- async function next(){const v=await perform({type:'advance',sessionId:session.id,index:session.index,response:result.response});if(v){seconds.current=0;}}
- async function pause(){if(q?.type==='writing'&&!result){const v=await perform({type:'draft',sessionId:session.id,index:session.index,response});if(!v)return;}setInLesson(false);if(typeof speechSynthesis!=='undefined')speechSynthesis.cancel();}
- function speak(){if(!('speechSynthesis' in window)){setSavedNote('Vorlesen ist in diesem Browser nicht verfügbar. Lies gemeinsam mit einer erwachsenen Person.');return;}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(q.context?.text||q.prompt);u.lang='de-DE';u.rate=.9;speechSynthesis.speak(u);setHint(true);}
- const issue=error?<div className="notice error" role="alert"><strong>{error}</strong><div className="row-actions"><button className="secondary" onClick={load} disabled={busy}>Lernstand neu laden</button></div></div>:null;
- const switchProfile=id=>{setProfileId(id);try{localStorage.setItem('sprachpfad-profile',id);}catch{}setInLesson(false);setSessionId(null);setError('');};
- const changeTab=v=>{setTab(v);setInLesson(false);};
- function exportProgress(){const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`sprachpfad-lernstand-${today}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
- return <div className="app-shell"><header className="topbar"><a className="brand" href="./"><span className="brand-icon"><Sprout size={23}/></span>Sprachpfad</a><div className="header-actions"><span className="family-label">Auf diesem Gerät</span><button className="icon-button" aria-label="Über den Lernplan" onClick={()=>setInfo(true)}><HelpCircle size={21}/></button></div></header><main className="workspace">
- {!inLesson&&<div className="profile-row">{data.profiles.map((p,i)=><button key={p.id} className={`profile ${profile.id===p.id?'active':''}`} onClick={()=>switchProfile(p.id)} aria-pressed={profile.id===p.id}><span className={`avatar ${i?'blue':'mint'}`}>{p.name.charAt(0).toUpperCase()}</span><span>{p.name}<small>Klasse {p.grade} · Stufe {p.level===1?'A':'B'}</small></span></button>)}<button className="icon-button profile-settings" aria-label="Aktuelles Profil bearbeiten" disabled={!state} onClick={()=>{setName(profile.name);setLevel(profile.level);setSettings(true);}}><Settings2 size={20}/></button></div>}
- {issue}
- {loading&&!state?<div className="loading-card"><Skeleton className="h-10 w-2/3 mb-5"/><Skeleton className="h-48 w-full"/><p>Lernstand wird geladen …</p></div>:!state?<div className="side-card"><h1>Der Gerätespeicher ist nicht verfügbar.</h1><p>Erlaube dieser Seite das Speichern im Browser und lade neu. Vorhandene Daten werden bei einem Lesefehler nicht überschrieben.</p></div>:inLesson&&session?<>
- <div className="lesson-top"><button className="text-button" onClick={pause} disabled={busy}><Pause size={17}/>Pause</button><span>{profile.name} · {session.mode==='daily'?'Tageslektion':label(session.skill)}</span><span className="timer"><Clock3 size={16}/>{Math.floor(elapsed/60)} Min.</span></div>
- {session.completedAt?<section className="completion side-card"><span className="success-icon"><CheckCheck size={38}/></span><h1>Lektion geschafft.</h1><p>Dein Lernstand ist gespeichert. Was noch schwierig war, üben wir später wieder.</p><div className="completion-stats"><div><strong>{session.results.filter(r=>!r.retry&&r.correct===true&&!r.hinted).length}</strong><span>selbstständig richtig</span></div><div><strong>{session.results.filter(r=>!r.retry&&(r.correct===false||r.hinted)).length}</strong><span>weiter üben</span></div><div><strong>{session.results.filter(r=>r.correct===null).length}</strong><span>eigene Texte</span></div></div>{mistakesFrom(session.results).length>0&&<section className="lesson-corrections"><h2>Schau dir deine Korrekturen an</h2><CorrectionList results={mistakesFrom(session.results)} limit={3}/></section>}<div className="row-actions"><button className="primary" onClick={()=>{setInLesson(false);setTab('progress');}}>Meinen Fortschritt ansehen</button><button className="secondary" onClick={()=>setInLesson(false)}>Für heute fertig</button></div></section>:q&&<>
- <div className="lesson-progress"><span>Aufgabe {session.index+1} von {session.queue.length}{entry.retry?' · Noch einmal mit Abstand':''}</span><Progress aria-label="Fortschritt der Lektion" value={(session.index/session.queue.length)*100}/></div>
- {elapsed>=900&&<div className="notice">Du hast etwa 15 Minuten geübt. Du darfst jetzt pausieren und hier später weitermachen.</div>}
- <div className={`exercise-layout ${q.context?'with-text':''}`}>
- {q.context&&<aside className="reading-card"><div className="section-heading"><span className="eyebrow">LESETEXT</span><button className="text-button" onClick={speak}><Volume2 size={18}/>Vorlesen</button></div><h2>{q.context.title}</h2><p>{q.context.text}</p><small>Vorlesen zählt bei dieser Aufgabe als Hilfe. Suche danach selbst die passende Textstelle.</small></aside>}
- <section className="exercise-card"><div className="question-meta"><span className="tag">{entry.review?"Wiederholung · ":""}{result && q.pattern ? patterns[q.pattern].title : label(q.skill)}</span><span>{q.type==='writing'?'Eigener Text':q.type==='order'?'Satzbausteine':q.type==='input'?'Selbst schreiben':'Antwort auswählen'}</span></div><h2 ref={focusRef} tabIndex={-1}>{q.prompt}</h2>{q.cue&&<p className="question-cue"><strong>{q.cue}</strong></p>}
- {!result&&<>
- {q.type==='choice'&&<div className="choices">{shuffledOptions(q,session.id).map((o,i)=><button key={o} className={`choice ${response===o?'selected':''}`} onClick={()=>setResponse(o)} aria-pressed={response===o}><span className="choice-letter">{String.fromCharCode(65+i)}</span><span>{o}</span>{response===o&&<Check size={20}/>}</button>)}</div>}
- {q.type==='input'&&<form onSubmit={e=>{e.preventDefault();answer();}}><label className="input-label" htmlFor="answer">{q.cue ? (q.pattern === "verb-zweite-stelle" ? "Schreib den ganzen Satz" : "Schreib die passende Form für die Lücke") : "Deine Antwort"}</label><input autoComplete="off" autoCapitalize="off" spellCheck={false} id="answer" value={response} onChange={e=>setResponse(e.target.value)} placeholder="Hier schreiben …" disabled={busy}/></form>}
- {q.type==='order'&&<><div className="sentence-tray" aria-label="Dein Satz">{tokens.length?tokens.map((i,j)=><button key={j} className="word-token picked" onClick={()=>setTokens(t=>t.filter((_,k)=>k!==j))}>{q.tokens[i]}</button>):<span>Tippe die Bausteine in der richtigen Reihenfolge an.</span>}</div><div className="token-bank">{shuffledTokens(q,session.id).map(({t,i})=><button key={i} className="word-token" disabled={tokens.includes(i)} onClick={()=>setTokens(v=>[...v,i])}>{t}</button>)}</div><button className="text-button" onClick={()=>setTokens([])}><RotateCcw size={16}/>Neu ordnen</button></>}
- {q.type==='writing'&&<><label className="input-label" htmlFor="own-text">Deine Gedanken</label><textarea id="own-text" rows={6} maxLength={4000} value={response} onChange={e=>setResponse(e.target.value)} placeholder="Ein Satz nach dem anderen …"/><div className="checklist">{q.checks.map((c,i)=><label key={i}><Checkbox checked={!!checks[i]} onCheckedChange={v=>setChecks(s=>({...s,[i]:v===true}))}/><span>{c}</span></label>)}</div><p className="muted small-text">Dein Text wird gespeichert, aber nicht automatisch benotet. Unter „Fortschritt“ könnt ihr ihn gemeinsam ansehen.</p></>}
- <div className="hint-area">{hint?<div className="hint"><Lightbulb size={20}/><div><strong>Eine kleine Hilfe</strong><p>{q.hint}</p>{q.type==='writing'&&<details><summary>Beispiel ansehen</summary><p>{q.model}</p></details>}</div></div>:<button className="text-button" onClick={()=>setHint(true)}><Lightbulb size={18}/>Kleine Hilfe</button>}</div>
- <div className="answer-actions"><button className="primary" disabled={busy||(q.type==='order'?tokens.length!==q.tokens.length:!response.trim())||(q.type==='writing'&&q.checks.some((_,i)=>!checks[i]))} onClick={()=>answer()}>{busy?'Wird gespeichert …':q.type==='writing'?'Text speichern':'Antwort prüfen'}</button>{q.type!=='writing'&&<button className="text-button" disabled={busy} onClick={()=>answer(true)}>Noch unsicher – auflösen</button>}</div>
- {q.type==='writing'&&<button className="text-button draft-button" disabled={busy} onClick={async()=>{const v=await perform({type:'draft',sessionId:session.id,index:session.index,response});if(v)setSavedNote('Entwurf gespeichert.');}}>Entwurf speichern</button>}
- </>}
- {result&&<div className={`feedback ${result.correct===false?'again':'success'}`} role="status"><div className="feedback-title">{result.correct===null?<PenLine size={23}/>:result.correct?<Check size={24}/>:<Lightbulb size={24}/>}<h3>{result.correct===null?'Dein Text ist gespeichert.':result.correct?(result.hinted?'Mit Hilfe geschafft.':'Das passt!'):'Das üben wir weiter.'}</h3></div>{result.correct===null?<blockquote>{result.response}</blockquote>:<><p className="muted">Deine Antwort: {result.response}</p>{!result.correct&&<p><strong>So passt es: {q.model || q.answers[0]}</strong></p>}</>}<p>{q.why}</p>{result.correct===false&&<p className="small-text">Lies die passende Form einmal und achte darauf, was sich geändert hat.</p>}<button className="primary" disabled={busy} onClick={next}>{busy?'Wird gespeichert …':session.index+1===session.queue.length?'Lektion abschließen':'Weiter'}</button></div>}
- {savedNote&&<p role="status" className="save-note">{savedNote}</p>}
- </section></div></>}
- </>:<Tabs value={tab} onValueChange={changeTab}>
- <TabsList className="app-tabs" aria-label="Lernbereiche"><TabsTrigger value="today"><BookOpen/>Heute</TabsTrigger><TabsTrigger value="practice"><Target/>Gezielt üben</TabsTrigger><TabsTrigger value="progress"><ChartNoAxesCombined/>Fortschritt</TabsTrigger></TabsList>
- <TabsContent value="today">
-   <div className="intro"><h1>Hallo, {profile.name}.</h1></div>
-   <div className="dashboard-grid">
-     <section className="daily-card">
-       <span className="pill"><Clock3 size={16}/> Etwa 15 Minuten</span>
-       <h2>{done ? 'Für heute geschafft!' : 'Deine Tageslektion'}</h2>
-       <p>{done ? 'Morgen geht es mit der nächsten Lektion weiter.' : open ? `Mach bei Aufgabe ${open.index+1} weiter.` : 'Ergänze Sätze, lies einen kurzen Text und wende das Gelernte an.'}</p>
-       <button className="primary" disabled={busy} onClick={()=>done ? setTab('progress') : open ? resume(open) : start('daily')}>
-         {done ? 'Mein Ergebnis ansehen' : open ? 'Lektion fortsetzen' : 'Lektion starten'}
-       </button>
-     </section>
-     <section className="side-card today-progress">
-       <ChartNoAxesCombined size={24}/><h2>Mein Fortschritt</h2>
-       <p>{profile.lessons ? `${profile.lessons} Tageslektionen geschafft.` : 'Hier findest du nach deiner ersten Lektion deine Ergebnisse.'}</p>
-       {focus && profile.lessons>=3 && !open && !done && <p>Demnächst dran: {patterns[focus].title}.</p>}
-       <button className="secondary" onClick={()=>setTab('progress')}>Fortschritt öffnen</button>
-     </section>
-   </div>
- </TabsContent>
- <TabsContent value="practice">
-   <div className="intro"><h1>Gezielt üben</h1><p className="muted">Wenn du mehr üben möchtest, wähle hier ein Thema.</p></div>
-   {extra && <div className="notice">Du hast noch eine Runde zu {label(extra.skill)}. <button className="text-button" onClick={()=>resume(extra)}>Runde fortsetzen</button></div>}
-   <div className="skill-grid">{skills.map(s=><section className="skill-card" key={s.id}>
-     <h3>{s.title}</h3><p>{s.description}</p>
-     <button className="secondary" disabled={busy||!!extra} onClick={()=>start('skill',s.id)}>{s.id==='schreiben'?'Einen Text schreiben':'Runde starten'}</button>
-   </section>)}</div>
- </TabsContent>
- <TabsContent value="progress">
-   <LearningProgress profile={profile} sessions={profileSessions} today={today} onExport={exportProgress}>
-     <section className="side-card writing-history"><h2>Eigene Texte gemeinsam ansehen</h2><p className="muted">Eine erwachsene Person kann die Prüfliste mit dem Kind durchgehen. Freie Texte fließen nicht in die Richtig-Quote ein.</p>{data.sessions.filter(s=>s.profileId===profile.id).flatMap(s=>s.results.filter(r=>r.correct===null).map(r=>({s,r}))).reverse().slice(0,20).map(({s,r})=><details key={s.id+r.index} className="text-record"><summary><span>{new Date(s.startedAt).toLocaleDateString('de-DE')} · Eigener Text</span><span className="status">{r.review==='reviewed'?'Gemeinsam geprüft':r.review==='practice'?'Weiter üben':'Rückmeldung offen'}</span></summary><p className="muted">{findItem(r.itemId)?.prompt}</p><blockquote>{r.response}</blockquote><ul>{findItem(r.itemId)?.checks.map(c=><li key={c}>{c}</li>)}</ul><div className="row-actions"><button className="secondary" disabled={busy} onClick={()=>perform({type:'review',sessionId:s.id,index:r.index,review:'reviewed'})}>Gemeinsam geprüft</button><button className="text-button" disabled={busy} onClick={()=>perform({type:'review',sessionId:s.id,index:r.index,review:'practice'})}>Weiter üben</button></div></details>)}{!data.sessions.some(s=>s.profileId===profile.id&&s.results.some(r=>r.correct===null))&&<p className="empty-copy">Hier erscheint dein erster eigener Text nach einer Lektion.</p>}</section>
-   </LearningProgress>
- </TabsContent>
- </Tabs>}
- </main><Dialog open={settings} onOpenChange={setSettings}><DialogContent className="settings-dialog"><DialogTitle>Profil anpassen</DialogTitle><DialogDescription>Der Name darf ein Spitzname sein. Die Stufe richtet sich nach dem Lernstand.</DialogDescription><label htmlFor="profile-name">Name</label><input id="profile-name" value={name} maxLength={30} onChange={e=>setName(e.target.value)}/><fieldset><legend>Lernstufe</legend><RadioGroup className="level-options" value={String(level)} onValueChange={v=>setLevel(Number(v))}><label><RadioGroupItem value="1"/><span><strong>A · Schritt für Schritt</strong><small>Mehr einfache Muster, kürzere Aufgaben</small></span></label><label><RadioGroupItem value="2"/><span><strong>B · Mehr Herausforderung</strong><small>Zusätzlich komplexe Sätze und Schlüsse</small></span></label></RadioGroup></fieldset><button className="primary" disabled={busy||!name.trim()} onClick={async()=>{if(await perform({type:'profile',name,level}))setSettings(false);}}>Änderungen speichern</button>{error&&<p className="error" role="alert">{error}</p>}</DialogContent></Dialog>
- <Dialog open={info} onOpenChange={setInfo}><DialogContent className="info-dialog"><DialogTitle>So arbeitet Sprachpfad</DialogTitle><DialogDescription>Kurze, gezielte Deutschpraxis für Klasse 6 und 7.</DialogDescription><p>Etwa 15 Minuten am Tag sind der Rahmen, keine Zeitprüfung. Du kannst jederzeit pausieren. Die Tageslektion wird nach Berliner Datum einmal täglich abgeschlossen.</p><p>{exercises.length} Aufgaben in acht Bereichen. Grammatikformen schreibst du in der Tageslektion selbst. Nach drei Tageslektionen plant Sprachpfad fällige Wiederholungen ein.</p><p>Schwierige Muster werden mit Abstand erneut eingeplant. Bei Formen wie „mit den Kindern“ bekommst du meist einen neuen Beispielsatz. Feste Wendungen wie „warten auf“ können im selben Satz erneut erscheinen.</p><p>Die Methoden orientieren sich am erstellten Lernheft: gezielte Erklärung, Abruf mit Abstand, Lesen mit Belegen und eigene Anwendung. Diese App ist kein normierter Sprachtest.</p><p>Keine Anmeldung nötig. Antworten und Texte bleiben in diesem Browser auf diesem Gerät. Es gibt keine automatische Synchronisierung. Beim Löschen der Browserdaten oder im Privatmodus können Lernstände verloren gehen. Sichere sie regelmäßig über „Lernstand exportieren“. Zum Laden der App ist Internet erforderlich.</p><p>Am Handy kannst du die Seite über das Browsermenü zum Startbildschirm hinzufügen, sofern dein Browser das anbietet.</p><a href="https://ies.ed.gov/ncee/wwc/practiceguide/29" target="_blank" rel="noreferrer">Forschungsbasierte Leseförderung für Klassen 4–9</a><a href="https://onlinelibrary.wiley.com/doi/abs/10.1111/lang.12479" target="_blank" rel="noreferrer">Forschung zum Üben mit zeitlichem Abstand</a></DialogContent></Dialog></div>;
+import { useState, useEffect, useRef } from 'react';
+import {
+  BookOpen,
+  Target,
+  ChartNoAxesCombined,
+  Clock3,
+  Sprout,
+  Settings2,
+  HelpCircle,
+} from 'lucide-react';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  skills,
+  exercises,
+  initialState,
+  currentSession,
+  dayKey,
+  patterns,
+  focusFor,
+  questionFor,
+} from '@/lib/learning.mjs';
+import { readState, commitAction, restoreBackup } from '@/lib/local-store.mjs';
+import LearningProgress from './learning-progress';
+import ParentPanel from './parent-panel';
+import LessonRunner from './lesson-runner';
+import { answerForAi, planForAi, readAiSettings, requestAi } from '@/lib/ai-client.mjs';
+import { assessAnswer } from '@/lib/answer-check.mjs';
+const label = (id) => skills.find((s) => s.id === id)?.title;
+export default function LernApp() {
+  const [state, setState] = useState(null),
+    [profileId, setProfileId] = useState(() => {
+      try {
+        return localStorage.getItem('sprachpfad-profile') || 'kind-6';
+      } catch {
+        return 'kind-6';
+      }
+    }),
+    [tab, setTab] = useState('today'),
+    [error, setError] = useState(''),
+    [loading, setLoading] = useState(true),
+    [busy, setBusy] = useState(false),
+    [inLesson, setInLesson] = useState(false),
+    [sessionId, setSessionId] = useState(null),
+    [response, setResponse] = useState(''),
+    [tokens, setTokens] = useState([]),
+    [hint, setHint] = useState(false),
+    [checks, setChecks] = useState({}),
+    [settings, setSettings] = useState(false),
+    [info, setInfo] = useState(false),
+    [name, setName] = useState(''),
+    [level, setLevel] = useState(1),
+    [grade, setGrade] = useState(6),
+    [parent, setParent] = useState(false),
+    [readable, setReadable] = useState(() => {
+      try {
+        return localStorage.getItem('sprachpfad-readable') === 'yes';
+      } catch {
+        return false;
+      }
+    }),
+    [elapsed, setElapsed] = useState(0),
+    [savedNote, setSavedNote] = useState('');
+  const busyRef = useRef(false),
+    seconds = useRef(0),
+    focusRef = useRef(null);
+  const data = state || initialState(),
+    profile = data.profiles.find((p) => p.id === profileId) || data.profiles[0],
+    open = currentSession(data, profile.id, 'daily'),
+    extra = currentSession(data, profile.id, 'skill'),
+    session = data.sessions.find((s) => s.id === sessionId),
+    entry = session?.queue[session.index],
+    q = entry ? questionFor(entry) : null,
+    result = session?.results.find((r) => r.index === session.index),
+    today = dayKey(),
+    done = data.sessions.some(
+      (s) =>
+        s.profileId === profile.id &&
+        s.mode === 'daily' &&
+        s.completedAt &&
+        dayKey(new Date(s.completedAt)) === today,
+    ),
+    focus = focusFor(profile, today),
+    profileSessions = data.sessions.filter((s) => s.profileId === profile.id);
+  async function load() {
+    setLoading(true);
+    setError('');
+    try {
+      setState(readState());
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+  useEffect(() => {
+    load();
+  }, []);
+  useEffect(() => {
+    function visible() {
+      if (document.visibilityState === 'visible' && !inLesson && !busyRef.current) load();
+    }
+    document.addEventListener('visibilitychange', visible);
+    return () => document.removeEventListener('visibilitychange', visible);
+  }, [inLesson]);
+  useEffect(() => {
+    if (!inLesson || !session || session.completedAt) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        seconds.current++;
+        setElapsed((s) => s + 1);
+      }
+    }, 1000);
+    return () => clearInterval(t);
+  }, [inLesson, session?.id, session?.completedAt]);
+  useEffect(() => {
+    setResponse(session?.draft || '');
+    setTokens([]);
+    setHint(false);
+    setChecks({});
+    seconds.current = 0;
+    setSavedNote('');
+    if (inLesson) focusRef.current?.focus();
+  }, [session?.id, session?.index, inLesson]);
+  useEffect(
+    () => () => {
+      if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+    },
+    [],
+  );
+  function aiSettings() {
+    const settings = readAiSettings();
+    return settings?.profiles?.includes(profile.id) ? { ...settings, enabled: true } : null;
+  }
+  async function perform(action, extra) {
+    if (busyRef.current || !state) return null;
+    busyRef.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const payload = extra ? { ...action, ...(await extra()) } : action;
+      const next = await commitAction(state.revision, { profileId: profile.id, ...payload });
+      setState(next);
+      return next;
+    } catch (e) {
+      setError(e.message || 'Speichern fehlgeschlagen. Deine Eingabe bleibt erhalten.');
+      return null;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+  async function start(mode, skill) {
+    const settings = aiSettings();
+    const plan = settings && mode === 'daily' ? planForAi(profile, today) : null;
+    const next = await perform(
+      { type: 'start', mode, skill },
+      plan
+        ? async () => {
+            const advice = await requestAi(settings, 'plan', plan);
+            return { suggested: advice?.focus };
+          }
+        : null,
+    );
+    if (!next) return;
+    const saved = currentSession(next, profile.id, mode);
+    if (!saved) return;
+    setSessionId(saved.id);
+    setElapsed(saved.seconds);
+    setInLesson(true);
+    setTab(mode === 'daily' ? 'today' : 'practice');
+  }
+  function resume(saved) {
+    setSessionId(saved.id);
+    setElapsed(saved.seconds);
+    setInLesson(true);
+    setError('');
+  }
+  async function answer(giveUp = false) {
+    const value = q.type === 'order' ? tokens.map((i) => q.tokens[i]).join(' ') : response;
+    if (!giveUp && !value.trim()) return;
+    const settings = aiSettings();
+    const data =
+      settings &&
+      !giveUp &&
+      !entry.retry &&
+      (session.aiRequests ?? 0) < 2 &&
+      !assessAnswer(q, value).possibleTypo
+        ? answerForAi(q, value)
+        : null;
+    await perform(
+      {
+        type: 'answer',
+        sessionId: session.id,
+        index: session.index,
+        response: giveUp ? 'Noch unsicher' : value,
+        hinted: hint,
+        giveUp,
+        seconds: seconds.current,
+        checks,
+      },
+      data
+        ? async () => {
+            const review = await requestAi(settings, 'score', data);
+            return { ai: review, aiAttempt: true };
+          }
+        : null,
+    );
+  }
+  async function next() {
+    const v = await perform({
+      type: 'advance',
+      sessionId: session.id,
+      index: session.index,
+      response: result.response,
+    });
+    if (v) {
+      seconds.current = 0;
+    }
+  }
+  async function pause() {
+    if (q?.type === 'writing' && !result) {
+      const v = await perform({
+        type: 'draft',
+        sessionId: session.id,
+        index: session.index,
+        response,
+      });
+      if (!v) return;
+    }
+    setInLesson(false);
+    if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+  }
+  function speak() {
+    if (!('speechSynthesis' in window)) {
+      setSavedNote(
+        'Vorlesen ist in diesem Browser nicht verfügbar. Lies gemeinsam mit einer erwachsenen Person.',
+      );
+      return;
+    }
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(q.audio || q.context?.text || q.prompt);
+    u.lang = 'de-DE';
+    u.rate = 0.9;
+    speechSynthesis.speak(u);
+  }
+  const issue = error ? (
+    <div className="notice error" role="alert">
+      <strong>{error}</strong>
+      <div className="row-actions">
+        <button className="secondary" onClick={load} disabled={busy}>
+          Lernstand neu laden
+        </button>
+      </div>
+    </div>
+  ) : null;
+  const switchProfile = (id) => {
+    setProfileId(id);
+    setParent(false);
+    try {
+      localStorage.setItem('sprachpfad-profile', id);
+    } catch {}
+    setInLesson(false);
+    setSessionId(null);
+    setError('');
+  };
+  const changeTab = (v) => {
+    setTab(v);
+    setInLesson(false);
+  };
+  function exportProgress() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sprachpfad-lernstand-${today}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return (
+    <div className={`app-shell ${readable ? 'larger-text' : ''}`}>
+      <header className="topbar">
+        <a className="brand" href="./">
+          <span className="brand-icon">
+            <Sprout size={23} />
+          </span>
+          Sprachpfad
+        </a>
+        <div className="header-actions">
+          {!inLesson && state && (
+            <button
+              className="text-button parent-access"
+              onClick={() => setParent((value) => !value)}
+            >
+              {parent ? 'Zurück' : 'Für Eltern'}
+            </button>
+          )}
+          <button
+            className="icon-button"
+            aria-label="Über den Lernplan"
+            onClick={() => setInfo(true)}
+          >
+            <HelpCircle size={21} />
+          </button>
+        </div>
+      </header>
+      <main className="workspace">
+        {!inLesson && (
+          <div className="profile-row">
+            {data.profiles.map((p, i) => (
+              <button
+                key={p.id}
+                className={`profile ${profile.id === p.id ? 'active' : ''}`}
+                onClick={() => switchProfile(p.id)}
+                aria-pressed={profile.id === p.id}
+              >
+                <span className={`avatar ${i ? 'blue' : 'mint'}`}>
+                  {p.name.charAt(0).toUpperCase()}
+                </span>
+                <span>
+                  {p.name}
+                  <small>
+                    Klasse {p.grade} · Stufe {p.level === 1 ? 'A' : 'B'}
+                  </small>
+                </span>
+              </button>
+            ))}
+            <button
+              className="icon-button profile-settings"
+              aria-label="Aktuelles Profil bearbeiten"
+              disabled={!state}
+              onClick={() => {
+                setName(profile.name);
+                setLevel(profile.level);
+                setGrade(profile.grade);
+                setSettings(true);
+              }}
+            >
+              <Settings2 size={20} />
+            </button>
+          </div>
+        )}
+        {issue}
+        {loading && !state ? (
+          <div className="loading-card">
+            <Skeleton className="h-10 w-2/3 mb-5" />
+            <Skeleton className="h-48 w-full" />
+            <p>Lernstand wird geladen …</p>
+          </div>
+        ) : !state ? (
+          <div className="side-card">
+            <h1>Der Gerätespeicher ist nicht verfügbar.</h1>
+            <p>
+              Erlaube dieser Seite das Speichern im Browser und lade neu. Vorhandene Daten werden
+              bei einem Lesefehler nicht überschrieben.
+            </p>
+          </div>
+        ) : parent ? (
+          <ParentPanel
+            key={profile.id}
+            profile={profile}
+            sessions={profileSessions}
+            onReview={(sessionId, index, review) =>
+              perform({ type: 'review', sessionId, index, review })
+            }
+            onExport={exportProgress}
+            readable={readable}
+            onReadability={(value) => {
+              setReadable(value);
+              localStorage.setItem('sprachpfad-readable', value ? 'yes' : 'no');
+            }}
+            onRestore={async (raw) => {
+              const restored = await restoreBackup(raw, state.revision);
+              setState(restored);
+              setSessionId(null);
+              setInLesson(false);
+            }}
+          />
+        ) : inLesson && session ? (
+          <LessonRunner
+            {...{
+              session,
+              entry,
+              q,
+              result,
+              profile,
+              busy,
+              elapsed,
+              response,
+              tokens,
+              hint,
+              checks,
+              savedNote,
+              focusRef,
+              setResponse,
+              setTokens,
+              setHint,
+              setChecks,
+              setSavedNote,
+              answer,
+              next,
+              pause,
+              speak,
+              perform,
+              finish: (target) => {
+                setInLesson(false);
+                if (target) setTab(target);
+              },
+            }}
+          />
+        ) : (
+          <Tabs value={tab} onValueChange={changeTab}>
+            <TabsList className="app-tabs" aria-label="Lernbereiche">
+              <TabsTrigger value="today">
+                <BookOpen />
+                Heute
+              </TabsTrigger>
+              <TabsTrigger value="practice">
+                <Target />
+                Gezielt üben
+              </TabsTrigger>
+              <TabsTrigger value="progress">
+                <ChartNoAxesCombined />
+                Fortschritt
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="today">
+              <div className="intro">
+                <h1>Hallo, {profile.name}.</h1>
+              </div>
+              <div className="dashboard-grid">
+                <section className="daily-card">
+                  <span className="pill">
+                    <Clock3 size={16} /> Etwa 15 Minuten
+                  </span>
+                  <h2>{done ? 'Für heute geschafft!' : 'Deine Tageslektion'}</h2>
+                  <p>
+                    {done
+                      ? 'Morgen geht es mit der nächsten Lektion weiter.'
+                      : open
+                        ? `Mach bei Aufgabe ${open.index + 1} weiter.`
+                        : 'Ergänze Sätze, lies einen kurzen Text und wende das Gelernte an.'}
+                  </p>
+                  <button
+                    className="primary"
+                    disabled={busy}
+                    onClick={() =>
+                      done ? setTab('progress') : open ? resume(open) : start('daily')
+                    }
+                  >
+                    {done
+                      ? 'Mein Ergebnis ansehen'
+                      : open
+                        ? 'Lektion fortsetzen'
+                        : 'Lektion starten'}
+                  </button>
+                </section>
+                <section className="side-card today-progress">
+                  <ChartNoAxesCombined size={24} />
+                  <h2>Mein Fortschritt</h2>
+                  <p>
+                    {profile.lessons
+                      ? `${profile.lessons} Tageslektionen geschafft.`
+                      : 'Hier findest du nach deiner ersten Lektion deine Ergebnisse.'}
+                  </p>
+                  {focus && profile.lessons >= 3 && !open && !done && (
+                    <p>Demnächst dran: {patterns[focus].title}.</p>
+                  )}
+                  <button className="secondary" onClick={() => setTab('progress')}>
+                    Fortschritt öffnen
+                  </button>
+                </section>
+              </div>
+            </TabsContent>
+            <TabsContent value="practice">
+              <div className="intro">
+                <h1>Gezielt üben</h1>
+                <p className="muted">Wenn du mehr üben möchtest, wähle hier ein Thema.</p>
+              </div>
+              {extra && (
+                <div className="notice">
+                  Du hast noch eine Runde zu {label(extra.skill)}.{' '}
+                  <button className="text-button" onClick={() => resume(extra)}>
+                    Runde fortsetzen
+                  </button>
+                </div>
+              )}
+              <div className="skill-grid">
+                {skills.map((s) => (
+                  <section className="skill-card" key={s.id}>
+                    <h3>{s.title}</h3>
+                    <p>{s.description}</p>
+                    <button
+                      className="secondary"
+                      disabled={busy || !!extra}
+                      onClick={() => start('skill', s.id)}
+                    >
+                      {s.id === 'schreiben' ? 'Einen Text schreiben' : 'Runde starten'}
+                    </button>
+                  </section>
+                ))}
+              </div>
+            </TabsContent>
+            <TabsContent value="progress">
+              <LearningProgress profile={profile} sessions={profileSessions} today={today} />
+            </TabsContent>
+          </Tabs>
+        )}
+      </main>
+      <Dialog open={settings} onOpenChange={setSettings}>
+        <DialogContent className="settings-dialog">
+          <DialogTitle>Profil anpassen</DialogTitle>
+          <DialogDescription>
+            Der Name darf ein Spitzname sein. Die Stufe richtet sich nach dem Lernstand.
+          </DialogDescription>
+          <label htmlFor="profile-name">Name</label>
+          <input
+            id="profile-name"
+            value={name}
+            maxLength={30}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <label htmlFor="profile-grade">Klasse</label>
+          <input
+            id="profile-grade"
+            type="number"
+            min={1}
+            max={13}
+            value={grade}
+            onChange={(event) => setGrade(event.target.value)}
+          />
+          <fieldset>
+            <legend>Lernstufe</legend>
+            <RadioGroup
+              className="level-options"
+              value={String(level)}
+              onValueChange={(v) => setLevel(Number(v))}
+            >
+              <label>
+                <RadioGroupItem value="1" />
+                <span>
+                  <strong>A · Schritt für Schritt</strong>
+                  <small>Mehr einfache Muster, kürzere Aufgaben</small>
+                </span>
+              </label>
+              <label>
+                <RadioGroupItem value="2" />
+                <span>
+                  <strong>B · Mehr Herausforderung</strong>
+                  <small>Zusätzlich komplexe Sätze und Schlüsse</small>
+                </span>
+              </label>
+            </RadioGroup>
+          </fieldset>
+          <button
+            className="primary"
+            disabled={busy || !name.trim()}
+            onClick={async () => {
+              if (await perform({ type: 'profile', name, level, grade: Number(grade) }))
+                setSettings(false);
+            }}
+          >
+            Änderungen speichern
+          </button>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={info} onOpenChange={setInfo}>
+        <DialogContent className="info-dialog">
+          <DialogTitle>So arbeitet Sprachpfad</DialogTitle>
+          <DialogDescription>Kurze, gezielte Deutschpraxis für Klasse 6 und 7.</DialogDescription>
+          <p>
+            Etwa 15 Minuten am Tag sind der Rahmen, keine Zeitprüfung. Du kannst jederzeit
+            pausieren. Die Tageslektion wird nach Berliner Datum einmal täglich abgeschlossen.
+          </p>
+          <p>
+            {exercises.length} Aufgaben in acht Bereichen. Grammatikformen schreibst du in der
+            Tageslektion selbst. Der Lernplan greift fällige Wiederholungen in der nächsten
+            passenden Lektion auf.
+          </p>
+          <p>
+            Schwierige Muster werden mit Abstand erneut eingeplant. Bei Formen wie „mit den Kindern“
+            bekommst du meist einen neuen Beispielsatz. Feste Wendungen wie „warten auf“ können im
+            selben Satz erneut erscheinen.
+          </p>
+          <p>
+            Die Methoden orientieren sich am erstellten Lernheft: gezielte Erklärung, Abruf mit
+            Abstand, Lesen mit Belegen und eigene Anwendung. Diese App ist kein normierter
+            Sprachtest.
+          </p>
+          <p>
+            Der Lernstand bleibt in diesem Browser. Eine optionale KI-Verbindung für kurze Antworten
+            kann im Elternbereich eingerichtet werden. Es gibt keine automatische Synchronisierung.
+            Beim Löschen der Browserdaten oder im Privatmodus können Lernstände verloren gehen. Im
+            Elternbereich kannst du eine Sicherung exportieren oder wiederherstellen. Zum Laden der
+            App ist Internet erforderlich.
+          </p>
+          <p>
+            Am Handy kannst du die Seite über das Browsermenü zum Startbildschirm hinzufügen, sofern
+            dein Browser das anbietet.
+          </p>
+          <a href="https://ies.ed.gov/ncee/wwc/practiceguide/29" target="_blank" rel="noreferrer">
+            Forschungsbasierte Leseförderung für Klassen 4–9
+          </a>
+          <a
+            href="https://onlinelibrary.wiley.com/doi/abs/10.1111/lang.12479"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Forschung zum Üben mit zeitlichem Abstand
+          </a>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
 }
