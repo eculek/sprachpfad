@@ -11,3 +11,31 @@
 @media(max-width:800px){.week-panel{flex-direction:column;align-items:flex-start}.week-dots{gap:16px}.exercise-layout.with-text{grid-template-columns:1fr}.reading-card{padding:23px}.reading-card p{line-height:1.7}.stat-grid>div{padding:20px}.progress-row{grid-template-columns:1fr;gap:12px}}
 @media(max-width:640px){.family-label{display:none}.profile{padding:8px 5px;gap:7px;font-size:.9rem}.profile small{font-size:.72rem}.avatar{width:33px;height:36px;border-radius:10px}.profile-settings{width:35px}.app-tabs{position:fixed;left:0;right:0;bottom:0;width:100%;z-index:20;border-top:1px solid var(--border);background:#ffffffed;backdrop-filter:blur(12px);border-radius:0;padding:8px 10px max(10px,env(safe-area-inset-bottom));height:auto;justify-content:space-around}.app-tabs [role=tab]{flex:1;flex-direction:column;gap:4px;font-size:.75rem;padding:7px 3px;min-height:58px}.app-tabs [role=tab][data-state=active]{background:#e7f2e9;box-shadow:none}.app-tabs svg{width:21px;height:21px}.skill-grid{grid-template-columns:1fr}.skill-card{padding:23px}.week-panel{margin:20px 0}.week-dots{gap:10px;justify-content:space-between;width:100%}.week-dots>div>span{width:35px;height:35px}.stat-grid{gap:8px}.stat-grid>div{padding:15px 12px;border-radius:14px}.stat-grid strong{font-size:1.65rem}.stat-grid span{font-size:.75rem;line-height:1.4}.history-row{flex-direction:column;gap:3px}.section-heading{gap:5px}.exercise-card{padding:23px 20px;border-radius:21px}.exercise-card h2{font-size:1.25rem}.question-meta{margin-bottom:20px;gap:8px}.lesson-top{gap:8px;font-size:.77rem;align-items:center}.lesson-top>span:nth-child(2){text-align:center}.lesson-progress{margin-bottom:22px}.feedback{padding:18px}.completion{padding:27px 20px}.completion h1{font-size:2rem}.completion-stats{gap:8px}.completion-stats span{font-size:.75rem}.text-record summary .status{margin:8px 0;display:table}.text-record summary{font-size:.9rem}.settings-dialog,.info-dialog{padding:24px}.hint{padding:15px}.profile-row{margin-bottom:20px}}
 @media(max-width:360px){.workspace{padding-left:12px;padding-right:12px}.avatar{display:none}.week-dots{gap:4px}.profile{padding:8px}.primary{padding:13px 16px}.stat-grid>div{padding:12px 9px}}
+
+/* Child-facing progress and correction views */
+.progress-overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;margin-bottom:1rem}
+.progress-overview .side-card,.progress-focus{min-width:0}
+.progress-overview h2,.progress-focus h2,.lesson-corrections h2,.today-progress h2{font-size:1.18rem;line-height:1.4}
+.progress-score strong{display:block;font-size:2rem;letter-spacing:-.05em;color:var(--primary);margin-top:.5rem}
+.progress-score p{margin:.25rem 0}
+.progress-focus{margin-bottom:1rem}
+.progress-focus h2{margin-bottom:.4rem}
+.progress-focus>p{margin:.3rem 0 .85rem}
+.pattern-row{display:flex;justify-content:space-between;align-items:center;gap:.65rem;padding:.7rem 0;border-top:1px solid var(--border)}
+.pattern-row small{display:block;color:var(--muted-foreground);margin-top:.12rem}
+.pattern-row .status{flex-shrink:0;max-width:45%;text-align:center}
+.progress-note{display:flex;gap:.45rem;align-items:flex-start;padding:.5rem 0}
+.progress-note svg{flex-shrink:0;margin-top:.2rem}
+.correction{border-top:1px solid var(--border);text-align:left;overflow-wrap:anywhere}
+.correction summary{padding:.75rem 0;cursor:pointer;font-weight:650;min-height:44px}
+.correction summary span{display:block;margin-left:1rem;color:var(--primary);font-size:.93rem;font-weight:500}
+.correction p{margin:.4rem 0 .75rem}
+.correction small{display:block}
+.correction dl{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;margin:.65rem 0}
+.correction dl div{background:#f0f5f2;border-radius:.65rem;padding:.65rem;min-width:0}
+.correction dl div:first-child{background:#fff4e6}
+.correction dt{font-size:.79rem;font-weight:650;color:#34464a}
+.correction dd{margin:.3rem 0 0}
+.lesson-corrections{margin:1.25rem 0;text-align:left}
+.question-cue{font-size:1rem;color:#34464a;margin:-.35rem 0 1.05rem}
+@media(max-width:680px){.progress-overview{grid-template-columns:1fr}.progress-overview .week-dots{max-width:22rem;width:100%}.correction dl{grid-template-columns:1fr}}

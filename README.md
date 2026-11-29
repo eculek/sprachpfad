@@ -2,7 +2,9 @@
 
 Deutsch üben auf Handy und Tablet: zwei lokale Profile, Tageslektionen, gezieltes Training und Fortschrittsanzeige. Ohne Konto, ohne Übermittlung von Antworten an einen App-Server.
 
-233 Aufgaben in acht Bereichen: Artikel, Fälle, Präpositionen, Endungen, Satzbau, Rechtschreibung, Lesen und eigene Texte. Ein Einstieg mit 20 Lernschritten führt zur Schwerpunktwahl nach Lernbedarf. Der feste Aufgabenpool wird wiederverwendet. Freie Texte werden gemeinsam anhand einer Prüfliste besprochen, nicht automatisch korrigiert.
+297 Aufgaben in acht Bereichen. Pro Profil gibt es eine Tageslektion mit etwa 15 Minuten Übungszeit. Sie verbindet selbst geschriebene Grammatikformen, einen kurzen Lesetext mit Fragen, Rechtschreibung und einen eigenen Text. „Gezielt üben“ bietet freiwillige Zusatzrunden.
+
+Die ersten drei Tageslektionen sammeln Antworten zu mehreren Fehlermustern. Ab Lektion vier steigen fällige Muster aus früheren Antworten in die Tageslektion ein. Die Fortschrittsansicht zeigt Ergebnisse, verzögert richtig gelöste Muster und konkrete Korrekturen. Vorhandene Lernstände und begonnene Lektionen können weiterverwendet werden.
 
 ## Lernstand
 
@@ -25,6 +27,6 @@ Die fertige Website steht in `docs/`. GitHub Pages veröffentlicht den Ordner `/
 
 ## Einordnung
 
-Verteilte Wiederholung, kurze Erklärungen, Abrufübungen, Lesen mit Textbelegen und eigene Anwendung orientieren sich unter anderem an Kim & Webb (2022), DOI 10.1111/lang.12479, und dem WWC-Leitfaden Reading Interventions Grades 4–9 (2022): https://ies.ed.gov/ncee/wwc/practiceguide/29. Die Intervalle 1, 3, 7 und 14 Tage sind eine praktische Heuristik. Die App selbst wurde nicht in einer Interventionsstudie validiert und ist kein normierter Sprachtest. Für langfristiges Lernen sollten neue Schultexte, Schreibanlässe und persönliche Rückmeldung hinzukommen.
+Die [didaktische Notiz](Lernkonzept.md) dokumentiert die Forschung, die Entscheidung für kurze Schreibantworten und die Grenzen der Auswertung.
 
 Die Anzeige zählt Erstversuche getrennt von direkter Fehlerwiederholung; Hilfen werden gesondert erfasst. Details der letzten 100 Runden beider Profile bleiben gespeichert, Gesamtsummen darüber hinaus.
