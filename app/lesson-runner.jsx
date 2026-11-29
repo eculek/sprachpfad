@@ -15,6 +15,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import {
   errorLabels,
   findItem,
+  firstFocus,
   isScored,
   patterns,
   shuffledOptions,
@@ -22,8 +23,48 @@ import {
   skills,
 } from '@/lib/learning.mjs';
 import { CorrectionList, mistakesFrom } from './learning-progress';
+import { CorrectionForm, MeaningCue, repairPrompt } from './correction-forms';
 
 const label = (id) => skills.find((skill) => skill.id === id)?.title;
+
+function RepairForm({ question, result, busy, submit }) {
+  const [value, setValue] = useState(result.response);
+  return (
+    <form
+      className="feedback again"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (value.trim() && !busy) submit(value, false);
+      }}
+    >
+      <h3>Verbessere deine Antwort</h3>
+      <p>{repairPrompt(question, result)}</p>
+      <label htmlFor="repair-answer">Deine überarbeitete Antwort</label>
+      <input
+        id="repair-answer"
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        disabled={busy}
+      />
+      <div className="answer-actions">
+        <button className="primary" disabled={busy || !value.trim()}>
+          Verbesserung prüfen
+        </button>
+        <button
+          type="button"
+          className="text-button"
+          disabled={busy}
+          onClick={() => submit('', true)}
+        >
+          Lösung anzeigen
+        </button>
+      </div>
+    </form>
+  );
+}
 
 export default function LessonRunner({
   session,
@@ -54,6 +95,8 @@ export default function LessonRunner({
   const [revealedQuestion, setRevealedQuestion] = useState(null);
   const questionKey = `${session.id}:${session.index}`;
   const wordGroupVisible = revealedQuestion === questionKey;
+  const repairing = result?.repair?.status === 'pending';
+  const guided = firstFocus(session.queue, session.index);
 
   return (
     <>
@@ -80,19 +123,28 @@ export default function LessonRunner({
           <div className="completion-stats">
             <div>
               <strong>
-                {session.results.filter((r) => !r.retry && r.correct === true && !r.hinted).length}
+                {
+                  session.results.filter(
+                    (r) => !r.retry && r.format !== 'choice' && r.correct === true && !r.hinted,
+                  ).length
+                }
               </strong>
-              <span>selbstständig richtig</span>
+              <span>selbst geschrieben und richtig</span>
             </div>
             <div>
               <strong>
-                {
-                  session.results.filter((r) => !r.retry && (r.correct === false || r.hinted))
-                    .length
-                }
+                {session.results.filter((r) => !r.retry && r.correct === false).length}
               </strong>
               <span>weiter üben</span>
             </div>
+            {session.results.some((r) => !r.retry && r.correct && r.hinted) && (
+              <div>
+                <strong>
+                  {session.results.filter((r) => !r.retry && r.correct && r.hinted).length}
+                </strong>
+                <span>mit Hilfe richtig</span>
+              </div>
+            )}
             <div>
               <strong>
                 {
@@ -184,13 +236,20 @@ export default function LessonRunner({
                         <mark>{q.target}</mark>
                         {q.cue.split(q.target)[1]}
                       </>
+                    ) : q.meaningMarks && ((result && !repairing) || guided || hint) ? (
+                      <strong>
+                        <MeaningCue question={q} />
+                      </strong>
                     ) : (
                       <strong>{q.cue}</strong>
                     )}
                   </p>
                 )}
-                {session.index === 1 && entry.phase === 'focus' && (
-                  <p className="hint">{patterns[q.pattern].rule}</p>
+                {guided && <p className="hint">{patterns[q.pattern].rule}</p>}
+                {q.revisionExample && (
+                  <p className="question-cue">
+                    Zu verbessern: <strong>{q.revisionExample}</strong>
+                  </p>
                 )}
                 {!result && (
                   <>
@@ -406,7 +465,24 @@ export default function LessonRunner({
                     )}
                   </>
                 )}
-                {result && (
+                {repairing && (
+                  <RepairForm
+                    key={questionKey}
+                    question={q}
+                    result={result}
+                    busy={busy}
+                    submit={(value, skip) =>
+                      perform({
+                        type: 'repair',
+                        sessionId: session.id,
+                        index: session.index,
+                        response: value,
+                        skip,
+                      })
+                    }
+                  />
+                )}
+                {result && !repairing && (
                   <div
                     className={`feedback ${result.correct === false ? 'again' : 'success'}`}
                     role="status"
@@ -426,11 +502,13 @@ export default function LessonRunner({
                             ? 'Schau auf die Schreibung'
                             : result.possibleVariant
                               ? 'Eine mögliche Variante'
-                              : result.correct
-                                ? result.hinted
-                                  ? 'Mit Hilfe geschafft.'
-                                  : 'Das passt!'
-                                : 'Das üben wir weiter.'}
+                              : result.repair?.correct
+                                ? 'Selbst verbessert!'
+                                : result.correct
+                                  ? result.hinted
+                                    ? 'Mit Hilfe geschafft.'
+                                    : 'Das passt!'
+                                  : 'Das üben wir weiter.'}
                       </h3>
                     </div>
                     {q.type === 'writing' ? (
@@ -438,10 +516,20 @@ export default function LessonRunner({
                     ) : (
                       <>
                         <p className="muted">Deine Antwort: {result.response}</p>
+                        {result.repair?.status === 'attempted' && (
+                          <p className="muted">Deine Verbesserung: {result.repair.response}</p>
+                        )}
                         {!result.correct && !result.possibleVariant && (
-                          <p>
-                            <strong>So passt es: {q.model || q.answers[0]}</strong>
-                          </p>
+                          <>
+                            <p>
+                              <strong>
+                                So passt es: <CorrectionForm question={q} result={result} />
+                              </strong>
+                            </p>
+                            {q.type !== 'choice' && q.model && q.model !== q.answers[0] && (
+                              <p>{q.model}</p>
+                            )}
+                          </>
                         )}
                       </>
                     )}

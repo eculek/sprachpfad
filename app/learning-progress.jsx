@@ -1,4 +1,5 @@
 import { Check, Clock3 } from 'lucide-react';
+import { CorrectionForm } from './correction-forms';
 import {
   addDays,
   changedParts,
@@ -43,9 +44,12 @@ export function CorrectionList({ results, limit = 6 }) {
               </div>
               <div>
                 <dt>So passt es</dt>
-                <dd>{question.model || question.answers[0]}</dd>
+                <dd>
+                  <CorrectionForm question={question} result={result} />
+                </dd>
               </div>
             </dl>
+            {result.repair?.correct && <p>Du hast die Antwort selbst verbessert.</p>}
             {parts.length > 0 && (
               <p>
                 <strong>Hier ändert sich etwas</strong> · {parts.join(', ')}
@@ -65,7 +69,7 @@ export default function LearningProgress({ profile, sessions, today }) {
     .find((session) => session.mode === 'daily' && session.completedAt);
   const latestAnswers = latest?.results.filter((result) => !result.retry && isScored(result)) ?? [];
   const writtenAnswers = latestAnswers.filter(
-    (result) => (result.format ?? findItem(result.itemId)?.type) !== 'choice' && !result.guided,
+    (result) => (result.format ?? findItem(result.itemId)?.type) !== 'choice' && !result.hinted,
   );
   const correct = writtenAnswers.filter((result) => result.correct && !result.hinted).length;
   const assisted = latestAnswers.filter((result) => result.correct && result.hinted).length;
@@ -176,10 +180,7 @@ export default function LearningProgress({ profile, sessions, today }) {
             const independent = attempts.filter(
               (attempt) => attempt.correct && !attempt.hinted,
             ).length;
-            const earlier = unique.slice(6, 12);
-            const earlierCorrect = earlier.filter(
-              (attempt) => attempt.correct && !attempt.hinted,
-            ).length;
+            const checks = entry.probes?.slice(-5);
             return (
               <div className="pattern-row" key={pattern.id}>
                 <div>
@@ -187,11 +188,12 @@ export default function LearningProgress({ profile, sessions, today }) {
                   <small>
                     {independent} von {attempts.length} zuletzt ohne Hilfe richtig
                   </small>
-                  {earlier.length === 6 &&
-                    attempts.length === 6 &&
-                    earlier.at(0).day < attempts.at(-1).day && (
-                      <small>In sechs früheren Beispielen: {earlierCorrect} von 6.</small>
-                    )}
+                  {checks?.length >= 2 && (
+                    <small>
+                      Kurze Lernchecks: {checks.filter((check) => check.correct).length} von{' '}
+                      {checks.length} richtig
+                    </small>
+                  )}
                 </div>
                 <span className={'status ' + (entry.needsPractice ? 'warm' : '')}>
                   {entry.needsPractice

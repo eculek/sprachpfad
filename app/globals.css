@@ -36,6 +36,16 @@
 .correction dl div:first-child{background:#fff4e6}
 .correction dt{font-size:.79rem;font-weight:650;color:#34464a}
 .correction dd{margin:.3rem 0 0}
+.correct-form{display:inline}
+.form-label{display:inline-block;border:1px solid currentColor;border-radius:.4rem;font-size:.75em;font-weight:700;padding:0 .35rem;margin-right:.4rem}
+.form-label[data-form="Dativ"],.form-label[data-form="die"]{border-radius:1em}
+.form-label[data-form="Akkusativ"],.form-label[data-form="das"]{border-radius:.15em}
+.form-label[data-form="Nominativ"],.form-label[data-form="der"]{border-style:double;border-width:3px}
+.correct-form mark,.question-cue mark{background:#ffdfa4;color:#28201a;border-bottom:2px solid #805121;border-radius:.15rem;padding:0 .06em}
+.probe-row{padding:.65rem 0;border-top:1px solid var(--border)}
+.probe-row small{display:block}
+.probe-results{display:flex;gap:.6rem 1.25rem;flex-wrap:wrap;margin:.45rem 0}
+.parent-intervention{margin:.55rem 0 0;padding:.55rem .7rem;border-left:3px solid currentColor}
 .lesson-corrections{margin:1.25rem 0;text-align:left}
 .question-cue{font-size:1rem;color:#34464a;margin:-.35rem 0 1.05rem}
 @media(max-width:680px){.progress-overview{grid-template-columns:1fr}.progress-overview .week-dots{max-width:22rem;width:100%}.correction dl{grid-template-columns:1fr}}

@@ -4,7 +4,7 @@ Sprachpfad bietet zwei lokale Profile mit einer Tageslektion pro Tag, Fortschrit
 
 Pro Profil gibt es eine Tageslektion mit etwa 15 Minuten Übungszeit. Nach dem ersten Versuch folgt ein kurzer Block zum selben Muster. Danach kommen Kontrastaufgaben, ein kurzer Lesetext, Rechtschreibung oder Diktat und ein eigener Text.
 
-Die nächste Lektion berücksichtigt fällige Muster aus früheren Antworten. Der Fortschritt zeigt selbst geschriebene Lösungen, konkrete Korrekturen und Ergebnisse früherer Beispiele. Vorhandene Lernstände und begonnene Lektionen können weiterverwendet werden.
+Die nächste Lektion berücksichtigt fällige Muster aus früheren Antworten. Wenn ein Muster über mehrere unabhängige Lernchecks schwierig bleibt, wechselt die App vorübergehend den Schwerpunkt und später die Übungsform. Nach einem Fehler in einer Schreib- oder Satzaufgabe zum Schwerpunkt hilft ein Hinweis beim zweiten Versuch. Der erste Versuch bleibt die Grundlage für den Fortschritt.
 
 ## Lernstand
 
@@ -30,4 +30,4 @@ Für das getrennte KI-Backend siehe [KI-Schnittstelle einrichten](api/README.md)
 
 Die [didaktische Notiz](Lernkonzept.md) dokumentiert die Forschung, die Entscheidung für kurze Schreibantworten und die Grenzen der Auswertung.
 
-Die Anzeige zählt Erstversuche getrennt von direkter Fehlerwiederholung; Hilfen werden gesondert erfasst. Details der letzten 100 Runden beider Profile bleiben gespeichert, Gesamtsummen darüber hinaus.
+Details der letzten 100 Runden beider Profile bleiben gespeichert. Die App bewahrt Summen und den Verlauf der kurzen Lernchecks länger auf. Vorhandene Lernstände und begonnene Lektionen können weiterverwendet werden. Aus älteren Lektionen übernimmt die App eindeutig zuordenbare Lernchecks aus den gespeicherten Runden.

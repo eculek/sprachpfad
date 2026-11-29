@@ -6,7 +6,101 @@ import {
   requestAi,
   safeEndpoint,
 } from '@/lib/ai-client.mjs';
-import { errorLabels, findItem, isScored, questionFor } from '@/lib/learning.mjs';
+import {
+  errorLabels,
+  findItem,
+  isScored,
+  patterns as learningPatterns,
+  questionFor,
+} from '@/lib/learning.mjs';
+import { coolingPatterns } from '@/lib/focus-history.mjs';
+import { writingStructure } from '@/lib/writing-transfer.mjs';
+
+const dateLabel = new Intl.DateTimeFormat('de-DE', {
+  dateStyle: 'medium',
+  timeZone: 'Europe/Berlin',
+});
+const displayDay = (day) => dateLabel.format(new Date(day + 'T12:00:00Z'));
+
+function probeBlock(probes) {
+  const hits = probes.filter((probe) => probe.correct).length;
+  const interval =
+    probes.length === 1
+      ? displayDay(probes[0].day)
+      : [displayDay(probes[0].day), displayDay(probes.at(-1).day)].join(' bis ');
+  return { hits, interval };
+}
+
+function ProbeHistory({ profile }) {
+  const rows = Object.entries(profile.patterns ?? {})
+    .filter(([id, record]) => learningPatterns[id] && record.probes?.length)
+    .sort(([, a], [, b]) => b.probes.at(-1).day.localeCompare(a.probes.at(-1).day));
+  const cooling = new Set(coolingPatterns(profile));
+  return (
+    <details className="parent-section" open>
+      <summary>Verlauf der kurzen Lernchecks</summary>
+      <p>Pro Schwerpunkt zählt an jedem Übungstag höchstens ein erster Versuch ohne Hilfe.</p>
+      {!rows.length && (
+        <p>Nach den ersten abgeschlossenen Tageslektionen siehst du hier die Lernchecks.</p>
+      )}
+      {rows.map(([id, record]) => {
+        const recent = record.probes.slice(-10);
+        const earlier = record.probes.slice(-20, -10);
+        const current = probeBlock(recent);
+        const previous = earlier.length ? probeBlock(earlier) : null;
+        const event = profile.interventions?.[id];
+        const difference =
+          earlier.length === 10 && recent.length === 10
+            ? (current.hits - previous.hits) * 10
+            : null;
+        return (
+          <div className="probe-row" key={id}>
+            <strong>{learningPatterns[id].title}</strong>
+            <small>
+              {id === 'kasus-verstehen'
+                ? 'Verstehen · Auswahlantworten'
+                : 'Selbst formulierte Antworten'}
+            </small>
+            <div className="probe-results">
+              <span>
+                Zuletzt{' '}
+                <b>
+                  {current.hits} von {recent.length}
+                </b>
+                <small>{current.interval}</small>
+              </span>
+              {previous && (
+                <span>
+                  Davor{' '}
+                  <b>
+                    {previous.hits} von {earlier.length}
+                  </b>
+                  <small>{previous.interval}</small>
+                </span>
+              )}
+            </div>
+            {difference !== null && (
+              <small>
+                {difference === 0
+                  ? 'Gleiche Trefferquote'
+                  : `Veränderung um ${difference > 0 ? '+' : ''}${difference} Prozentpunkte`}
+              </small>
+            )}
+            {event && (
+              <p className="parent-intervention">
+                Vom {displayDay(event.fromDay)} bis {displayDay(event.lastProbeDay)} waren{' '}
+                {event.correct} von 5 Lernchecks richtig.{' '}
+                {cooling.has(id)
+                  ? 'In den nächsten Tageslektionen kommen andere Schwerpunkte dran. Dieses Muster bleibt in einer Vergleichsaufgabe dabei.'
+                  : 'Die App übt dieses Muster bei der Rückkehr mit einer anderen Aufgabenform.'}
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </details>
+  );
+}
 
 export default function ParentPanel({
   profile,
@@ -29,7 +123,8 @@ export default function ParentPanel({
   const patterns = Object.entries(errorLabels)
     .map(([code, label]) => [
       label,
-      counted.filter((attempt) => attempt.issueCodes?.includes(code)).length,
+      counted.filter((attempt) => !attempt.possibleVariant && attempt.issueCodes?.includes(code))
+        .length,
     ])
     .filter(([, count]) => count > 0)
     .sort((a, b) => b[1] - a[1]);
@@ -40,7 +135,13 @@ export default function ParentPanel({
         .map((result) => ({ session, result })),
     )
     .reverse()
-    .slice(0, 20);
+    .slice(0, 20)
+    .map(({ session, result }) => {
+      const target = session.queue[result.index]?.taskPattern;
+      return { session, result, target, structure: writingStructure(target, result.response) };
+    });
+  const variantCount = counted.filter((attempt) => attempt.possibleVariant).length;
+  const writingChecks = texts.filter(({ structure }) => structure !== null);
 
   async function chooseFile(event) {
     const file = event.target.files?.[0];
@@ -134,10 +235,21 @@ export default function ParentPanel({
         <p className="muted">
           Auswertung der gespeicherten ersten Versuche. Die Einordnung dient der Übungsplanung.
         </p>
+        {variantCount > 0 && (
+          <p className="muted">{variantCount} mögliche Sprachvarianten ohne Bewertung.</p>
+        )}
       </details>
+      <ProbeHistory profile={profile} />
       <details className="parent-section">
         <summary>Eigene Texte gemeinsam ansehen</summary>
-        {texts.map(({ session, result }) => {
+        {writingChecks.length > 0 && (
+          <p>
+            In {writingChecks.filter(({ structure }) => structure).length} von{' '}
+            {writingChecks.length} jüngeren Texten mit Zielstruktur hat die App ein passendes
+            Formmerkmal erkannt. Das ist ein Anhaltspunkt für die gemeinsame Durchsicht.
+          </p>
+        )}
+        {texts.map(({ session, result, target, structure }) => {
           const question = questionFor(session.queue[result.index]);
           return (
             <details key={session.id + ':' + result.index} className="text-record">
@@ -151,6 +263,14 @@ export default function ParentPanel({
               </summary>
               <p>{question.prompt}</p>
               <blockquote>{result.response}</blockquote>
+              {structure !== null && (
+                <p className="muted">
+                  {learningPatterns[target].title} ·{' '}
+                  {structure
+                    ? 'Formmerkmal erkannt'
+                    : 'Kein eindeutiges Formmerkmal gefunden. Prüft die Form gemeinsam.'}
+                </p>
+              )}
               <ul>
                 {question.checks.map((check, i) => (
                   <li key={check}>
