@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Check,
   CheckCheck,
@@ -50,6 +51,10 @@ export default function LessonRunner({
   perform,
   finish,
 }) {
+  const [revealedQuestion, setRevealedQuestion] = useState(null);
+  const questionKey = `${session.id}:${session.index}`;
+  const wordGroupVisible = revealedQuestion === questionKey;
+
   return (
     <>
       <div className="lesson-top">
@@ -211,21 +216,34 @@ export default function LessonRunner({
                       </RadioGroup>
                     )}
                     {q.type === 'dictation' && (
-                      <div className="row-actions">
-                        <button className="secondary" onClick={speak}>
-                          <Volume2 size={18} />
-                          Wortgruppe hören
-                        </button>
-                        <button
-                          className="text-button"
-                          onClick={() => {
-                            setSavedNote(q.audio);
-                            setHint(true);
-                          }}
-                        >
-                          Wortgruppe anzeigen
-                        </button>
-                      </div>
+                      <>
+                        <div className="row-actions">
+                          <button className="secondary" onClick={speak}>
+                            <Volume2 size={18} />
+                            Wortgruppe hören
+                          </button>
+                          <button
+                            type="button"
+                            className="text-button"
+                            aria-controls="dictation-word-group"
+                            aria-expanded={wordGroupVisible}
+                            onClick={() => {
+                              setRevealedQuestion(wordGroupVisible ? null : questionKey);
+                              if (!wordGroupVisible) setHint(true);
+                            }}
+                          >
+                            {wordGroupVisible ? 'Wortgruppe ausblenden' : 'Wortgruppe anzeigen'}
+                          </button>
+                        </div>
+                        <div id="dictation-word-group" role="status">
+                          {wordGroupVisible && (
+                            <div className="dictation-word-group">
+                              <span>Wortgruppe</span>
+                              <strong>{q.audio}</strong>
+                            </div>
+                          )}
+                        </div>
+                      </>
                     )}
                     {['input', 'dictation'].includes(q.type) && (
                       <form

@@ -49,6 +49,8 @@
 .backup-input{flex:1;min-width:14rem}
 .backup-input input{display:block;width:100%;padding:.3rem 0}
 .choice{cursor:pointer}
+.dictation-word-group{margin:.7rem 0 1rem;padding:.8rem 1rem;border:1px solid var(--border);border-radius:12px;background:var(--accent);color:var(--accent-foreground);overflow-wrap:anywhere}
+.dictation-word-group strong{display:block;font-size:1.15em;margin-top:.15rem}
 .choice [role=radio]{flex:0 0 auto}
 .choice:focus-within{outline:3px solid #3b8f71;outline-offset:3px}
 .exercise-card .question-cue,.exercise-card .hint{font-size:1rem;line-height:1.55}
