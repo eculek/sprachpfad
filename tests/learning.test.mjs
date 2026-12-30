@@ -19,8 +19,40 @@ import {
 } from '../lib/learning.mjs';
 import { parseBackup } from '../lib/backup.mjs';
 import { writingStructure } from '../lib/writing-transfer.mjs';
+import { assessAnswer } from '../lib/answer-check.mjs';
 const t = new Date('2026-09-30T12:00:00Z');
 const p = 'kind-6';
+
+test('All article gaps accept the article alone or with the matching noun', () => {
+  const items = exercises.filter((q) =>
+    ['genus', 'dat-artikel', 'akk-artikel'].includes(q.pattern),
+  );
+  assert.equal(items.length, 90);
+  for (const item of items) {
+    const q = questionFor({ id: item.id, format: 'input' });
+    assert.ok(q.articleNoun, q.id);
+    const article = q.answers[0].split(' ')[0];
+    for (const response of [
+      article,
+      article.toUpperCase() + '.',
+      '  ' + article + '\u200b ',
+      article + '\u00a0' + q.articleNoun + '.',
+    ]) {
+      assert.deepEqual(
+        assessAnswer(q, response),
+        { scored: true, correct: true, issueCodes: [] },
+        q.id,
+      );
+    }
+    const wrong = article === 'der' ? 'die' : 'der';
+    assert.equal(evaluate(q, wrong), false);
+    assert.equal(evaluate(q, wrong + ' ' + q.articleNoun), false);
+    assert.equal(evaluate(q, article + ' anderes Wort'), false);
+    assert.equal(evaluate(q, 'der die das'), false);
+  }
+  const phrase = exercises.find((q) => q.pattern === 'dat-adjektiv' && !q.legacy);
+  assert.equal(evaluate(phrase, phrase.answers[0].split(' ')[0]), false);
+});
 
 test('Persistent genus errors change the focus, leave contrast items, and change treatment on return', () => {
   let state = initialState();

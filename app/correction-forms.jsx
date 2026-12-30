@@ -51,10 +51,14 @@ function formLabel(pattern) {
 }
 
 export function CorrectionForm({ question, result }) {
-  const correct = question.answers[0];
+  const answer = question.answers[0];
+  const correct = question.articleNoun
+    ? [answer.split(' ')[0], question.articleNoun].join(' ')
+    : answer;
   if (question.type === 'choice') return question.model || correct;
   const expected = correct.split(/\s+/);
   const actual = result.response.trim().split(/\s+/);
+  if (question.articleNoun && actual.length === 1) actual.push(question.articleNoun);
   const label = formLabel(question.pattern);
   const article = question.pattern === 'genus' ? expected[0].toLowerCase() : null;
   return (

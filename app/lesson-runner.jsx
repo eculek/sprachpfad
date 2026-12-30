@@ -312,11 +312,13 @@ export default function LessonRunner({
                         }}
                       >
                         <label className="input-label" htmlFor="answer">
-                          {q.cue
-                            ? q.pattern === 'verb-zweite-stelle'
-                              ? 'Schreib den ganzen Satz'
-                              : 'Schreib die passende Form für die Lücke'
-                            : 'Deine Antwort'}
+                          {q.articleNoun
+                            ? 'Schreib den bestimmten Artikel – das Nomen ist freiwillig'
+                            : q.cue
+                              ? q.pattern === 'verb-zweite-stelle'
+                                ? 'Schreib den ganzen Satz'
+                                : 'Schreib die passende Form für die Lücke'
+                              : 'Deine Antwort'}
                         </label>
                         <input
                           autoComplete="off"
