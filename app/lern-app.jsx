@@ -23,7 +23,7 @@ import {
   focusFor,
   questionFor,
 } from '@/lib/learning.mjs';
-import { readState, commitAction, restoreBackup } from '@/lib/local-store.mjs';
+import { loadProgress, saveAction, importProgress } from '@/lib/lesson-store.mjs';
 import LearningProgress from './learning-progress';
 import ParentPanel from './parent-panel';
 import LessonRunner from './lesson-runner';
@@ -89,7 +89,7 @@ export default function LernApp() {
     setLoading(true);
     setError('');
     try {
-      setState(readState());
+      setState(await loadProgress());
     } catch (e) {
       setError(e.message);
     } finally {
@@ -142,7 +142,7 @@ export default function LernApp() {
     setError('');
     try {
       const payload = extra ? { ...action, ...(await extra()) } : action;
-      const next = await commitAction(state.revision, { profileId: profile.id, ...payload });
+      const next = await saveAction(state, { profileId: profile.id, ...payload });
       setState(next);
       return next;
     } catch (e) {
@@ -259,7 +259,6 @@ export default function LernApp() {
   ) : null;
   const switchProfile = (id) => {
     setProfileId(id);
-    setParent(false);
     try {
       localStorage.setItem('sprachpfad-profile', id);
     } catch {}
@@ -373,7 +372,7 @@ export default function LernApp() {
               localStorage.setItem('sprachpfad-readable', value ? 'yes' : 'no');
             }}
             onRestore={async (raw) => {
-              const restored = await restoreBackup(raw, state.revision);
+              const restored = await importProgress(state, raw);
               setState(restored);
               setSessionId(null);
               setInLesson(false);

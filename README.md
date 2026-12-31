@@ -30,4 +30,6 @@ Für das getrennte KI-Backend siehe [KI-Schnittstelle einrichten](api/README.md)
 
 Die [didaktische Notiz](Lernkonzept.md) dokumentiert die Forschung, die Entscheidung für kurze Schreibantworten und die Grenzen der Auswertung.
 
-Details der letzten 100 Runden beider Profile bleiben gespeichert. Die App bewahrt Summen und den Verlauf der kurzen Lernchecks länger auf. Vorhandene Lernstände und begonnene Lektionen können weiterverwendet werden. Aus älteren Lektionen übernimmt die App eindeutig zuordenbare Lernchecks aus den gespeicherten Runden.
+Unter „Für Eltern“ zeigt „Fragen und Antworten“ alle auf diesem Gerät gespeicherten Versuche des ausgewählten Kindes. Datum, Bereich, Ergebnis und Suche lassen sich kombinieren. Die CSV für Tabellenprogramme enthält pro Aufgabe eine Zeile mit Erstversuch und möglicher Selbstkorrektur. Die JSON-Sicherung enthält das Archiv beider Kinder und kann auf einem anderen Gerät eingelesen werden.
+
+Die App übernimmt beim ersten Start den vorhandenen Lernstand in IndexedDB. Alle abgegebenen Antworten bleiben dort ohne feste Rundengrenze bis zur Löschung der Websitedaten oder zum Ersetzen durch eine Sicherung gespeichert. Bei alten Antworten wird der Fragetext aus dem verfügbaren Aufgabenbestand rekonstruiert. Neu abgegebene Antworten enthalten die konkrete Frage einschließlich Lesetext, Optionen und Lösung.

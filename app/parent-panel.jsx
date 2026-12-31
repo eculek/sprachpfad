@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import AnswerArchive from './answer-archive';
 import {
   aiSettingsKey,
   aiTokenKey,
@@ -148,10 +149,6 @@ export default function ParentPanel({
     event.target.value = '';
     setPending(null);
     if (!file) return;
-    if (file.size > 3000000) {
-      setNotice('Die Sicherungsdatei ist zu groß.');
-      return;
-    }
     try {
       setPending(await file.text());
       setNotice('');
@@ -217,6 +214,7 @@ export default function ParentPanel({
   return (
     <section className="side-card parent-panel">
       <h2>Für Eltern</h2>
+      <AnswerArchive profile={profile} sessions={sessions} />
       <details open className="parent-section">
         <summary>Fehlermuster bei {profile.name}</summary>
         {patterns.length ? (
